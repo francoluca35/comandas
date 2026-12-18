@@ -1,6 +1,6 @@
 export const runtime = "nodejs";
 import mercadopago from "mercadopago";
-import { connectDB } from "@/lib/mongodb";
+import dbConnect from "@/lib/dbConnect";
 import Pago from "@/app/models/Pago";
 
 mercadopago.configure({
@@ -21,8 +21,12 @@ export async function POST(req) {
         const referencia = payment.body.external_reference;
         const total = payment.body.transaction_amount;
 
-        await connectDB();
-        await Pago.create({ referencia, total, status: "approved" });
+        await dbConnect();
+        await Pago.create({
+          external_reference: referencia,
+          monto: total,
+          status: "approved",
+        });
 
         await fetch("http://192.168.1.100:4000/print", {
           method: "POST",
