@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 const LOCAL_PRINT_URL =
-  process.env.LOCAL_PRINT_URL ||
+  process.env.LOCAL_PRINT_URL?.trim() ||
   "https://mastiff-enabled-rationally.ngrok-free.app";
 
 function printHeaders() {
@@ -14,24 +14,6 @@ function printHeaders() {
 export async function POST(req) {
   try {
     const body = await req.json();
-    const { ip } = body;
-
-    // Si se especifica una IP, usar la ruta específica para impresión por IP
-    if (ip) {
-      const response = await fetch(
-        `${LOCAL_PRINT_URL.replace(/\/$/, "")}/print`,
-        {
-          method: "POST",
-          headers: printHeaders(),
-          body: JSON.stringify(body),
-        }
-      );
-
-      const data = await response.json();
-      return NextResponse.json({ success: true, data });
-    }
-
-    // Si no hay IP, usar la ruta normal
     const response = await fetch(
       `${LOCAL_PRINT_URL.replace(/\/$/, "")}/print`,
       {
@@ -41,13 +23,29 @@ export async function POST(req) {
       }
     );
 
-    const data = await response.json();
+    const responseText = await response.text();
+    let data = responseText;
+    try {
+      data = responseText ? JSON.parse(responseText) : null;
+    } catch {}
+
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          error: "El servidor de impresión respondió con un error",
+          upstreamStatus: response.status,
+          upstreamBody: data,
+        },
+        { status: 502 }
+      );
+    }
+
     return NextResponse.json({ success: true, data });
   } catch (err) {
     console.error("Error al conectar con servidor local:", err);
     return NextResponse.json(
-      { error: "Error al imprimir desde Vercel" },
-      { status: 500 }
+      { error: "No se pudo conectar con el servidor de impresión", message: err.message },
+      { status: 502 }
     );
   }
 }

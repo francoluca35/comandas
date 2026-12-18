@@ -213,11 +213,12 @@ export default function RestauranteForm() {
               }),
             });
             
-            console.log(`📥 Respuesta ${tipoImpresora}:`, { status: res.status, ok: res.ok });
-            
-            if (!res.ok) throw new Error();
+            const responseBody = await res.text();
+            console.log(`📥 Respuesta ${tipoImpresora}:`, { status: res.status, ok: res.ok, body: responseBody });
+
+            if (!res.ok) throw new Error(responseBody || `HTTP ${res.status}`);
           } catch (err) {
-            console.error(`❌ Error al imprimir en ${tipoImpresora}:`, err);
+            console.error(`❌ Error al imprimir en ${tipoImpresora}:`, err.message || err);
             Swal.fire("Error", `No se pudo imprimir el ticket de ${tipoImpresora}`, "error");
           }
         };
