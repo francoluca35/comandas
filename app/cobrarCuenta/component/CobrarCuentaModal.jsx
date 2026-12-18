@@ -22,6 +22,7 @@ export default function CobrarCuentaModal({
   const [comisionMP, setComisionMP] = useState(0);
   const [totalMP, setTotalMP] = useState(0);
   const [procesandoEfectivo, setProcesandoEfectivo] = useState(false);
+  const [estadoCobro, setEstadoCobro] = useState("");
   const idCobroEfectivo = useRef(null);
 
   const subtotal = productos.reduce((acc, p) => acc + p.precio * p.cantidad, 0);
@@ -432,10 +433,36 @@ export default function CobrarCuentaModal({
               }
 
               setProcesandoEfectivo(true);
-              idCobroEfectivo.current ??= crypto.randomUUID();
+              setEstadoCobro("Registrando el pago en caja...");
+              idCobroEfectivo.current ??= globalThis.crypto?.randomUUID?.() ||
+                `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
               try {
-                const pedidoRes = await fetch("/api/pedidos", {
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 20000);
+                let cobroRes;
+                try {
+                  cobroRes = await fetch("/api/cobro-efectivo", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    signal: controller.signal,
+                    body: JSON.stringify({
+                      totalPedido: totalFinal,
+                      pagoCliente,
+                      paymentId: idCobroEfectivo.current,
+                    }),
+                  });
+                } finally {
+                  clearTimeout(timeoutId);
+                }
+
+                const cobroData = await cobroRes.json();
+                if (!cobroRes.ok) {
+                  throw new Error(cobroData.error || "No se pudo registrar el cobro en caja.");
+                }
+
+                // Estos registros secundarios no deben impedir confirmar una venta ya cobrada.
+                const pedidoPromise = fetch("/api/pedidos", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
@@ -446,33 +473,11 @@ export default function CobrarCuentaModal({
                     formaDePago: "efectivo",
                     fecha: new Date().toISOString(),
                   }),
-                });
-                if (!pedidoRes.ok) throw new Error("No se pudo guardar el pedido.");
-
-                await set(ref(db, `tickets/${mesa.numero}`), {
-                  mesa: mesa.numero,
-                  hora: new Date().toISOString(),
-                  productos,
-                  total: totalFinal,
-                  metodo: "Efectivo",
-                  estado: "pendiente",
+                }).then((res) => {
+                  if (!res.ok) throw new Error("No se pudo guardar el pedido.");
                 });
 
-                const cobroRes = await fetch("/api/cobro-efectivo", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    totalPedido: totalFinal,
-                    pagoCliente,
-                    paymentId: idCobroEfectivo.current,
-                  }),
-                });
-                const cobroData = await cobroRes.json();
-                if (!cobroRes.ok) {
-                  throw new Error(cobroData.error || "No se pudo registrar el cobro.");
-                }
-
-                await set(ref(db, `tickets/${mesa.numero}`), {
+                const ticketPromise = set(ref(db, `tickets/${mesa.numero}`), {
                   mesa: mesa.numero,
                   hora: new Date().toISOString(),
                   productos,
@@ -483,7 +488,7 @@ export default function CobrarCuentaModal({
                   paymentId: idCobroEfectivo.current,
                 });
 
-                const mesaRes = await fetch("/api/mesas", {
+                const mesaPromise = fetch("/api/mesas", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({
@@ -495,13 +500,24 @@ export default function CobrarCuentaModal({
                     hora: "",
                     fecha: "",
                   }),
+                }).then((res) => {
+                  if (!res.ok) throw new Error("No se pudo liberar la mesa.");
                 });
-                if (!mesaRes.ok) throw new Error("El cobro se registró, pero no se pudo liberar la mesa.");
+
+                Promise.allSettled([pedidoPromise, ticketPromise, mesaPromise]).then(
+                  (results) => {
+                    results
+                      .filter((result) => result.status === "rejected")
+                      .forEach((result) =>
+                        console.error("Error actualizando datos después del cobro:", result.reason)
+                      );
+                  }
+                );
 
                 await Swal.fire({
                   icon: "success",
                   title: "Cobro registrado",
-                  text: `Efectivo recibido. Vuelto: $${(pagoCliente - totalFinal).toFixed(2)}`,
+                  text: `Se agregó $${totalFinal.toFixed(2)} a la caja. Vuelto: $${(pagoCliente - totalFinal).toFixed(2)}`,
                   timer: 2000,
                   showConfirmButton: false,
                 });
@@ -509,14 +525,18 @@ export default function CobrarCuentaModal({
                 refetch?.();
                 onClose();
               } catch (error) {
-                await Swal.fire("Error al cobrar", error.message, "error");
+                const mensaje = error.name === "AbortError"
+                  ? "La caja tardó más de 20 segundos en responder. El pago podría haberse registrado: reintentá sin cambiar de cuenta y verificá la caja antes de volver a cobrar."
+                  : error.message;
+                await Swal.fire("No se pudo confirmar el cobro", mensaje, "error");
               } finally {
                 setProcesandoEfectivo(false);
+                setEstadoCobro("");
               }
             }}
             className="w-full py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl font-semibold"
           >
-            {procesandoEfectivo ? "Registrando cobro..." : "Confirmar cobro en efectivo"}
+            {procesandoEfectivo ? estadoCobro : "Confirmar cobro en efectivo"}
           </button>
 
           <button
