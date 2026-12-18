@@ -67,7 +67,7 @@ app.post("/print-ticket-pago", async (req, res) => {
         .size(1, 1)
         .text(`Pago: ${metodoPago}`)
         .text("------------------------------")
-        .text("Rivera 2495 V. Celina")
+        .text("Chilavert 1836")
         .text("Tel: 1140660136")
         .text("Gracias por su visita!");
 

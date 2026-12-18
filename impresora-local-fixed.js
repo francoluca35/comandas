@@ -745,9 +745,9 @@ app.post("/trigger-update", async (req, res) => {
   }
 });
 
-app.listen(PORT, "0.0.0.0", () => {
+app.listen(PORT, () => {
   console.log(
-    `🖨️  Servidor local de impresión corriendo en http://0.0.0.0:${PORT}`
+    `🖨️  Servidor local de impresión corriendo en el puerto ${PORT}`
   );
 });
 

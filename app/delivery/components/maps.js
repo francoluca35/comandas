@@ -161,7 +161,7 @@ export default function Maps() {
           <hr />
           <div class="footer">
             <h1>Tel: 1140660136</h1>
-            <h1>Dirección: Rivera 2495 V. Celina</h1>
+            <h1>Dirección: Chilavert 1836</h1>
             <h1>Gracias por su visita!</h1>
           </div>
           <script>window.onload = function() { window.print(); setTimeout(()=>window.close(), 500); }</script>

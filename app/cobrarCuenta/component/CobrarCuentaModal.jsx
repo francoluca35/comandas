@@ -301,7 +301,7 @@ export default function CobrarCuentaModal({
           <hr />
           <div class="footer">
             <h1>Tel: 1140660136</h1>
-            <h1>Dirección: Rivera 2495 V. Celina</h1>
+            <h1>Dirección: Chilavert 1836</h1>
             <h1>Gracias por su visita!</h1>
           </div>
         </body>
@@ -504,7 +504,23 @@ export default function CobrarCuentaModal({
                   if (!res.ok) throw new Error("No se pudo liberar la mesa.");
                 });
 
-                Promise.allSettled([pedidoPromise, ticketPromise, mesaPromise]).then(
+                const ticketPagoPromise = fetch("/api/print-ticket-pago", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    mesa: mesa.numero,
+                    productos,
+                    total: totalFinal,
+                    metodoPago: "Efectivo",
+                    nombreCliente: nombreCliente || "Cliente",
+                    propina: 0,
+                    descuento: descuento || 0,
+                  }),
+                }).then((res) => {
+                  if (!res.ok) throw new Error("No se pudo imprimir el ticket de pago.");
+                });
+
+                Promise.allSettled([pedidoPromise, ticketPromise, mesaPromise, ticketPagoPromise]).then(
                   (results) => {
                     results
                       .filter((result) => result.status === "rejected")
