@@ -74,7 +74,7 @@ export default function ScreenHome() {
     });
 
     const orden = Date.now();
-    const { mesa, productos, metodo } = ticket;
+    const { mesa, productos, metodo, cobrado } = ticket;
 
     const subtotal = productos.reduce(
       (acc, p) => acc + p.precio * p.cantidad,
@@ -87,7 +87,7 @@ export default function ScreenHome() {
     const totalFinal = subtotal - descuento;
 
     // COBRO AUTOMÁTICO: Solo se cobra cuando se imprime el ticket de pago
-    if (metodo.toLowerCase() === "efectivo") {
+    if (metodo.toLowerCase() === "efectivo" && !cobrado) {
       await fetch("/api/tickets/pago-confirmado", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

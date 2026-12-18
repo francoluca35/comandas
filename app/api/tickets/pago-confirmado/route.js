@@ -12,15 +12,12 @@ export async function POST(req) {
     const client = await clientPromise;
     const db = client.db("comandas");
 
-    // COBRO AUTOMÁTICO: Solo se cobra cuando se confirma el pago
     if (metodoPago.toLowerCase() === "efectivo") {
-      // Registrar ingreso diario
       await db.collection("ingresosDiarios").insertOne({
         totalPedido: parseFloat(total),
         timestamp: new Date(),
       });
 
-      // Sumar a la caja registradora
       await db.collection("cajaRegistradora").updateOne(
         {},
         {

@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import QRCode from "react-qr-code";
 import Swal from "sweetalert2";
 import { ref, set } from "firebase/database";
@@ -21,6 +21,8 @@ export default function CobrarCuentaModal({
   const [externalReference, setExternalReference] = useState("");
   const [comisionMP, setComisionMP] = useState(0);
   const [totalMP, setTotalMP] = useState(0);
+  const [procesandoEfectivo, setProcesandoEfectivo] = useState(false);
+  const idCobroEfectivo = useRef(null);
 
   const subtotal = productos.reduce((acc, p) => acc + p.precio * p.cantidad, 0);
   const descuento = productos.reduce(
@@ -417,67 +419,104 @@ export default function CobrarCuentaModal({
             Vuelto: <span className="text-green-600">${vuelto}</span>
           </p>
           <button
+            disabled={procesandoEfectivo}
             onClick={async () => {
-              // 1. Guardar el pedido como ingreso (sin cobrar automáticamente)
-              await fetch("/api/pedidos", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
+              const pagoCliente = Number(montoPagado);
+              if (!Number.isFinite(pagoCliente) || pagoCliente < totalFinal) {
+                await Swal.fire(
+                  "Monto insuficiente",
+                  "Ingresá el monto recibido, que debe ser igual o mayor al total.",
+                  "warning"
+                );
+                return;
+              }
+
+              setProcesandoEfectivo(true);
+              idCobroEfectivo.current ??= crypto.randomUUID();
+
+              try {
+                const pedidoRes = await fetch("/api/pedidos", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    mesa: mesa.numero,
+                    productos,
+                    total: totalFinal,
+                    nombreCliente: nombreCliente || "Cliente",
+                    formaDePago: "efectivo",
+                    fecha: new Date().toISOString(),
+                  }),
+                });
+                if (!pedidoRes.ok) throw new Error("No se pudo guardar el pedido.");
+
+                await set(ref(db, `tickets/${mesa.numero}`), {
                   mesa: mesa.numero,
+                  hora: new Date().toISOString(),
                   productos,
                   total: totalFinal,
-                  nombreCliente: nombreCliente || "Cliente",
-                  formaDePago: "efectivo",
-                  fecha: new Date().toISOString(),
-                }),
-              });
+                  metodo: "Efectivo",
+                  estado: "pendiente",
+                });
 
-              // ELIMINADO: No se registra ingreso diario automáticamente
-              // Se registrará solo cuando se imprima el ticket de pago
+                const cobroRes = await fetch("/api/cobro-efectivo", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    totalPedido: totalFinal,
+                    pagoCliente,
+                    paymentId: idCobroEfectivo.current,
+                  }),
+                });
+                const cobroData = await cobroRes.json();
+                if (!cobroRes.ok) {
+                  throw new Error(cobroData.error || "No se pudo registrar el cobro.");
+                }
 
-              // 2. Registrar ticket en Firebase
-              await set(ref(db, `tickets/${mesa.numero}`), {
-                mesa: mesa.numero,
-                hora: new Date().toISOString(),
-                productos,
-                total: totalFinal,
-                metodo: "Efectivo",
-                estado: "pendiente",
-              });
+                await set(ref(db, `tickets/${mesa.numero}`), {
+                  mesa: mesa.numero,
+                  hora: new Date().toISOString(),
+                  productos,
+                  total: totalFinal,
+                  metodo: "Efectivo",
+                  estado: "pendiente",
+                  cobrado: true,
+                  paymentId: idCobroEfectivo.current,
+                });
 
-              // ELIMINADO: No se suma efectivo a caja automáticamente
-              // Se sumará solo cuando se imprima el ticket de pago
+                const mesaRes = await fetch("/api/mesas", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    codigo: mesa.codigo,
+                    productos: [],
+                    metodoPago: "Efectivo",
+                    total: totalFinal,
+                    estado: "libre",
+                    hora: "",
+                    fecha: "",
+                  }),
+                });
+                if (!mesaRes.ok) throw new Error("El cobro se registró, pero no se pudo liberar la mesa.");
 
-              // 3. Feedback visual
-              Swal.fire({
-                icon: "success",
-                title: "Ticket enviado a caja",
-                text: "El administrador lo imprimirá.",
-                timer: 2000,
-                showConfirmButton: false,
-              });
+                await Swal.fire({
+                  icon: "success",
+                  title: "Cobro registrado",
+                  text: `Efectivo recibido. Vuelto: $${(pagoCliente - totalFinal).toFixed(2)}`,
+                  timer: 2000,
+                  showConfirmButton: false,
+                });
 
-              // 4. Liberar la mesa
-              await fetch("/api/mesas", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  codigo: mesa.codigo,
-                  productos: [],
-                  metodoPago: "Efectivo",
-                  total,
-                  estado: "libre",
-                  hora: "",
-                  fecha: "",
-                }),
-              });
-
-              refetch?.();
-              onClose();
+                refetch?.();
+                onClose();
+              } catch (error) {
+                await Swal.fire("Error al cobrar", error.message, "error");
+              } finally {
+                setProcesandoEfectivo(false);
+              }
             }}
             className="w-full py-3 bg-green-500 hover:bg-green-600 text-white rounded-xl font-semibold"
           >
-            Confirmar y enviar a caja
+            {procesandoEfectivo ? "Registrando cobro..." : "Confirmar cobro en efectivo"}
           </button>
 
           <button
