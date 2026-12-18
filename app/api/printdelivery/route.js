@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 
+const LOCAL_PRINT_URL =
+  process.env.LOCAL_PRINT_URL ||
+  "https://mastiff-enabled-rationally.ngrok-free.app";
+
 export async function POST(req) {
   try {
     const { nombre, direccion, observacion, productos, total, hora, fecha, metodoPago, modo, ip, mostrarPrecio } =
@@ -7,10 +11,13 @@ export async function POST(req) {
 
     // Enviar a la impresora específica usando el servidor externo
     const response = await fetch(
-      `https://right-worthy-collie.ngrok-free.app/printdelivery`,
+      `${LOCAL_PRINT_URL.replace(/\/$/, "")}/printdelivery`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "ngrok-skip-browser-warning": "true",
+        },
         body: JSON.stringify({
           nombre,
           direccion,

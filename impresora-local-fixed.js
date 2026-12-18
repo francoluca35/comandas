@@ -3,7 +3,7 @@ const cors = require("cors");
 const net = require("net");
 
 const app = express();
-const PORT = 4000;
+const PORT = Number(process.env.PRINTER_SERVER_PORT || 4000);
 
 app.use(cors());
 app.use(express.json());
@@ -745,9 +745,9 @@ app.post("/trigger-update", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+app.listen(PORT, "0.0.0.0", () => {
   console.log(
-    `🖨️  Servidor local de impresión corriendo en http://localhost:${PORT}`
+    `🖨️  Servidor local de impresión corriendo en http://0.0.0.0:${PORT}`
   );
 });
 

@@ -1,5 +1,16 @@
 import { NextResponse } from "next/server";
 
+const LOCAL_PRINT_URL =
+  process.env.LOCAL_PRINT_URL ||
+  "https://mastiff-enabled-rationally.ngrok-free.app";
+
+function printHeaders() {
+  return {
+    "Content-Type": "application/json",
+    "ngrok-skip-browser-warning": "true",
+  };
+}
+
 export async function POST(req) {
   try {
     const body = await req.json();
@@ -8,10 +19,10 @@ export async function POST(req) {
     // Si se especifica una IP, usar la ruta específica para impresión por IP
     if (ip) {
       const response = await fetch(
-        "https://right-worthy-collie.ngrok-free.app/print", // Ruta para impresión
+        `${LOCAL_PRINT_URL.replace(/\/$/, "")}/print`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: printHeaders(),
           body: JSON.stringify(body),
         }
       );
@@ -22,10 +33,10 @@ export async function POST(req) {
 
     // Si no hay IP, usar la ruta normal
     const response = await fetch(
-      "https://right-worthy-collie.ngrok-free.app/print", // Tu servidor local con ngrok
+      `${LOCAL_PRINT_URL.replace(/\/$/, "")}/print`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: printHeaders(),
         body: JSON.stringify(body),
       }
     );
