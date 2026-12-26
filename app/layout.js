@@ -5,7 +5,7 @@ import { NextUIProvider } from "@nextui-org/react";
 import Script from "next/script";
 
 export const metadata = {
-  title: "Perú Mar - Sistema de Comandas",
+  title: "Perú Mar Chilavert - Sistema de Comandas",
   description: "Sistema de pedidos",
 };
 

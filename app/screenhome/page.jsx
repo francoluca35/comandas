@@ -133,7 +133,7 @@ export default function ScreenHome() {
           <img src="${
             window.location.origin
           }/Assets/logo-tick.png" class="logo" />
-          <h2>🍽️ Perú Mar</h2>
+          <h2>🍽️ Perú Mar Chilavert</h2>
           <h1>Mesa: ${mesa}</h1>
           <h1>Orden #: ${orden}</h1>
           <h1>Hora: ${hora}</h1>

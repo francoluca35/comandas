@@ -166,7 +166,7 @@ export default function CajaRetiro() {
           className="rounded-full"
         />
         <h1 className="text-3xl font-bold">
-          PeruMar<span className="text-blue-500">.</span>
+          PeruMar Chilavert<span className="text-blue-500">.</span>
         </h1>
       </header>
 

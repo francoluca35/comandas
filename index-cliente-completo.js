@@ -221,7 +221,7 @@ function generarTicketPago({ mesa, productos, total, metodoPago, nombreCliente, 
 
   let ticket = "";
 
-  ticket += doble + `    PERUMAR\n`;
+  ticket += doble + `    PERUMAR CHILAVERT\n`;
 ticket += doble + `RESTO CELINA CITY\n`;  
 ticket += "======================\n";
   ticket += normal;
@@ -316,7 +316,7 @@ function generarTicketFinalDelivery({ nombre, direccion, productos, total, modo,
   const encabezado = modo === "retiro" ? "PARA LLEVAR" : "DELIVERY";
 
   let ticket = "";
-  ticket += doble + `    PERUMAR\n`;
+  ticket += doble + `    PERUMAR CHILAVERT\n`;
   ticket += doble + `RESTO CELINA CITY\n`;
   ticket += "======================\n";
   ticket += doble + `     ${encabezado}\n`;

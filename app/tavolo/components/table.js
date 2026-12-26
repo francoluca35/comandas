@@ -28,7 +28,7 @@ export default function Table() {
               className="rounded-full object-cover border-2 border-white shadow-md"
             />
             <h1 className="text-white text-2xl font-bold tracking-tight">
-              PeruMar<span className="text-blue-400">.</span>
+              PeruMar Chilavert<span className="text-blue-400">.</span>
             </h1>
           </div>
         </div>

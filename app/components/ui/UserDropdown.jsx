@@ -91,7 +91,7 @@ export default function UserDropdown() {
             className="rounded-full object-cover border-2 border-white shadow-md"
           />
           <p>
-            PeruMar<span className="text-red-500">.</span>
+            PeruMar Chilavert<span className="text-red-500">.</span>
           </p>
         </div>
 
