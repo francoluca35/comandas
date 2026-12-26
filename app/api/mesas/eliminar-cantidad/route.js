@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
+import { renumerarSeccion } from "@/utils/mesas";
 
 export async function DELETE(req) {
   try {
@@ -22,10 +23,11 @@ export async function DELETE(req) {
     const mesasDoc = await db.collection("tables").findOne({});
     const existentes = mesasDoc[tipo] || [];
 
-    const nuevas = existentes.slice(
+    const recortadas = existentes.slice(
       0,
       Math.max(0, existentes.length - cantidad)
     );
+    const nuevas = renumerarSeccion(recortadas, tipo);
 
     await db
       .collection("tables")

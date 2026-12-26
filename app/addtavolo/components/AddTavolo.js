@@ -211,23 +211,32 @@ export default function AddTavolo() {
               <h4 className="text-lg font-semibold mt-6">
                 Eliminar por selección
               </h4>
-              <div className="grid grid-cols-4 gap-3">
-                {[...mesasAdentro, ...mesasAdentro2, ...mesasAfuera].map(
-                  (mesa) => (
-                    <button
-                      key={mesa.codigo}
-                      onClick={() => toggleSeleccion(mesa.codigo)}
-                      className={`px-3 py-2 rounded-xl text-sm font-bold border transition-all duration-200 ${
-                        seleccionadas.includes(mesa.codigo)
-                          ? "bg-red-500 text-white border-red-600"
-                          : "bg-white/10 text-white border-white/20"
-                      }`}
-                    >
-                      {mesa.numero}
-                    </button>
-                  )
-                )}
-              </div>
+              {[
+                { titulo: "Mesa A", mesas: mesasAdentro },
+                { titulo: "Mesa B", mesas: mesasAdentro2 },
+                { titulo: "Mesa C", mesas: mesasAfuera },
+              ].map((seccion) => (
+                <div key={seccion.titulo} className="space-y-2">
+                  <p className="text-sm font-semibold text-white/80">
+                    {seccion.titulo}
+                  </p>
+                  <div className="grid grid-cols-4 gap-3">
+                    {(seccion.mesas || []).map((mesa) => (
+                      <button
+                        key={mesa.codigo}
+                        onClick={() => toggleSeleccion(mesa.codigo)}
+                        className={`px-3 py-2 rounded-xl text-sm font-bold border transition-all duration-200 ${
+                          seleccionadas.includes(mesa.codigo)
+                            ? "bg-red-500 text-white border-red-600"
+                            : "bg-white/10 text-white border-white/20"
+                        }`}
+                      >
+                        {mesa.numero}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
 
               {seleccionadas.length > 0 && (
                 <button

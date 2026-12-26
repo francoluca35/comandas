@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 
-import { obtenerTipoMesa } from "@/utils/mesas";
+import { numerarMesasPorSeccion, obtenerTipoMesa } from "@/utils/mesas";
 
 export async function POST(req) {
   try {
@@ -82,8 +82,39 @@ export async function GET() {
     const client = await clientPromise;
     const db = client.db("comandas");
     const mesas = await db.collection("tables").find({}).toArray();
+    const mesasNumeradas = [];
 
-    return NextResponse.json(mesas);
+    for (const doc of mesas) {
+      const numerado = {
+        ...doc,
+        ...numerarMesasPorSeccion(doc),
+      };
+
+      const hayCambio =
+        JSON.stringify(doc.mesaAdentro || []) !==
+          JSON.stringify(numerado.mesaAdentro) ||
+        JSON.stringify(doc.mesaAdentro2 || []) !==
+          JSON.stringify(numerado.mesaAdentro2) ||
+        JSON.stringify(doc.mesaAfuera || []) !==
+          JSON.stringify(numerado.mesaAfuera);
+
+      if (hayCambio) {
+        await db.collection("tables").updateOne(
+          { _id: doc._id },
+          {
+            $set: {
+              mesaAdentro: numerado.mesaAdentro,
+              mesaAdentro2: numerado.mesaAdentro2,
+              mesaAfuera: numerado.mesaAfuera,
+            },
+          }
+        );
+      }
+
+      mesasNumeradas.push(numerado);
+    }
+
+    return NextResponse.json(mesasNumeradas);
   } catch (error) {
     return NextResponse.json(
       { error: "Error al obtener las mesas" },
