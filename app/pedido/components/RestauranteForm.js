@@ -173,24 +173,25 @@ export default function RestauranteForm() {
         const totalParaImprimir = pago === "qr" ? totalMP : total;
 
         try {
-          const printRes = await fetch("/api/print", {
+          const printRes = await fetch("/api/printdelivery", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              origen: "pedido",
-              mesa: nombre,
+              nombre,
+              observacion,
               productos: productosParaImprimir,
               total: totalParaImprimir,
               orden: Date.now(),
               hora,
               fecha,
               metodoPago: pago,
+              modo: "retiro",
             }),
           });
 
-          const responseBody = await printRes.text();
-          if (!printRes.ok) {
-            throw new Error(responseBody || `HTTP ${printRes.status}`);
+          const printData = await printRes.json().catch(() => ({}));
+          if (!printRes.ok || printData.success === false) {
+            throw new Error(printData.error || printData.message || `HTTP ${printRes.status}`);
           }
         } catch (err) {
           console.error("❌ Error al imprimir restaurante:", err.message || err);

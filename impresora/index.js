@@ -7,6 +7,16 @@ const PORT = 4000;
 
 app.use(cors());
 app.use(express.json());
+app.use((req, res, next) => {
+	console.log(`${req.method} ${req.path}`);
+	next();
+});
+
+function esPedidoMostrador(body) {
+	if (!body) return false;
+	if (body.origen === "pedido" || body.modo === "retiro") return true;
+	return typeof body.mesa === "string" && /[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(body.mesa);
+}
 
 const IP_COCINA = "192.168.0.250";
 const IP_PARRILLA = "192.168.0.250";
@@ -53,8 +63,9 @@ function imprimirTicket(ip, contenido) {
 }
 
 function agruparProductos(productos) {
-  return productos.reduce((acc, p) => {
-    const nombre = p.nombre.toUpperCase();
+  const lista = Array.isArray(productos) ? productos : [];
+  return lista.reduce((acc, p) => {
+    const nombre = String(p?.nombre || "ITEM").toUpperCase();
     if (!acc[nombre]) {
       acc[nombre] = { ...p, cantidad: p.cantidad || 1 };
     } else {
@@ -64,12 +75,19 @@ function agruparProductos(productos) {
   }, {});
 }
 
+function textoAdicionales(adicionales) {
+  if (!adicionales) return "";
+  if (Array.isArray(adicionales)) return adicionales.filter(Boolean).join(", ");
+  return String(adicionales).trim();
+}
+
 function calcularTotalProductos(productos, totalRecibido) {
   if (totalRecibido != null && Number(totalRecibido) > 0) {
     return Number(totalRecibido);
   }
-  return productos.reduce(
-    (acc, p) => acc + Number(p.precio || 0) * (p.cantidad || 1),
+  const lista = Array.isArray(productos) ? productos : [];
+  return lista.reduce(
+    (acc, p) => acc + Number(p?.precio || 0) * (p?.cantidad || 1),
     0
   );
 }
@@ -92,11 +110,13 @@ function generarLineasProductos(productos, incluirPrecios) {
       ? ` ${formatearPrecio(item.precio)}`
       : "";
     lineas += doble + `${item.cantidad} ${nombre}${precioLinea}\n`;
-    if (item.observacion && item.observacion.trim() !== "") {
-      lineas += negrita + tercero + `(${item.observacion.trim()})\n`;
+    const observacionItem = String(item.observacion || "").trim();
+    if (observacionItem) {
+      lineas += negrita + tercero + `(${observacionItem})\n`;
     }
-    if (item.adicionales && item.adicionales.length > 0) {
-      lineas += normal + ` + ${item.adicionales.join(", ")}\n`;
+    const extras = textoAdicionales(item.adicionales);
+    if (extras) {
+      lineas += normal + ` + ${extras}\n`;
     }
   }
 
@@ -235,10 +255,11 @@ function generarTicketDelivery({
   ticket += doble + "======================\n";
   ticket += generarLineasProductos(productos, incluirPrecios);
 
-  if (observacion && observacion.trim() !== "") {
+  const observacionGeneral = String(observacion || "").trim();
+  if (observacionGeneral) {
     ticket += "\n";
     ticket += doble + "OBSERVACION:\n";
-    ticket += normal + `${observacion.trim()}\n`;
+    ticket += normal + `${observacionGeneral}\n`;
   }
 
   ticket += "\n";
@@ -257,10 +278,14 @@ function generarTicketDelivery({
 }
 
 async function imprimirParPedido(ip, ticketConPrecio, ticketSinPrecio) {
-  const resultados = [];
-  resultados.push(await imprimirTicket(ip, ticketConPrecio));
-  resultados.push(await imprimirTicket(ip, ticketSinPrecio));
-  return resultados;
+  const destino = ip || IP_COCINA;
+  const settled = await Promise.allSettled([
+    imprimirTicket(destino, ticketConPrecio),
+    imprimirTicket(destino, ticketSinPrecio),
+  ]);
+  return settled.map((r) =>
+    r.status === "fulfilled" ? r.value : String(r.reason)
+  );
 }
 
 // 🧾 Generador de ticket de pago
@@ -421,7 +446,7 @@ function generarTicketFinalDelivery({ nombre, direccion, productos, total, modo,
   
   ticket += "\n";
   ticket += doble + "======================\n";
-  ticket += normal + `TOTAL: $${total.toFixed(2)}\n`;
+  ticket += normal + `TOTAL: ${formatearPrecio(total)}\n`;
   ticket += `Método: ${metodoPago}\n`;
   ticket += doble + "======================\n";
   ticket += normal;
@@ -441,35 +466,17 @@ function generarTicketFinalDelivery({ nombre, direccion, productos, total, modo,
 }
 
 app.post("/print", async (req, res) => {
-  try {
-    const { mesa, productos, orden, hora, fecha, metodoPago, total, origen } =
-      req.body;
+  if (esPedidoMostrador(req.body)) {
+    req.body = {
+      ...req.body,
+      nombre: req.body.nombre || req.body.mesa,
+      modo: req.body.modo || "retiro",
+    };
+    return imprimirPedidoDelivery(req, res);
+  }
 
-    if (origen === "pedido") {
-      const datosTicket = {
-        mesa,
-        productos,
-        orden,
-        hora,
-        fecha,
-        metodoPago,
-        total,
-      };
-      const ticketConPrecio = generarTicketPedidoRestaurante({
-        ...datosTicket,
-        incluirPrecios: true,
-      });
-      const ticketSinPrecio = generarTicketPedidoRestaurante({
-        ...datosTicket,
-        incluirPrecios: false,
-      });
-      const resultados = await imprimirParPedido(
-        IP_COCINA,
-        ticketConPrecio,
-        ticketSinPrecio
-      );
-      return res.json({ success: true, results: resultados });
-    }
+  try {
+    const { mesa, productos, orden, hora, fecha, metodoPago } = req.body;
 
     const productosBrasas = productos.filter(
       (p) => p.categoria?.toLowerCase() === "brasas"
@@ -552,28 +559,54 @@ async function imprimirPedidoDelivery(req, res) {
       modo,
       observacion,
       metodoPago,
+      hora,
+      fecha,
+      orden,
     } = req.body;
-    const datosTicket = {
-      nombre,
-      direccion,
-      productos,
-      total,
-      modo,
-      observacion,
-      metodoPago,
-    };
 
-    const ticketConPrecio = generarTicketDelivery({
-      ...datosTicket,
-      incluirPrecios: true,
-    });
-    const ticketSinPrecio = generarTicketDelivery({
-      ...datosTicket,
-      incluirPrecios: false,
-    });
+    let ticketConPrecio;
+    let ticketSinPrecio;
+
+    if (modo === "retiro") {
+      const datosTicket = {
+        mesa: nombre,
+        productos,
+        orden,
+        hora,
+        fecha,
+        metodoPago,
+        total,
+      };
+      ticketConPrecio = generarTicketPedidoRestaurante({
+        ...datosTicket,
+        incluirPrecios: true,
+      });
+      ticketSinPrecio = generarTicketPedidoRestaurante({
+        ...datosTicket,
+        incluirPrecios: false,
+      });
+    } else {
+      const datosTicket = {
+        nombre,
+        direccion,
+        productos,
+        total,
+        modo,
+        observacion,
+        metodoPago,
+      };
+      ticketConPrecio = generarTicketDelivery({
+        ...datosTicket,
+        incluirPrecios: true,
+      });
+      ticketSinPrecio = generarTicketDelivery({
+        ...datosTicket,
+        incluirPrecios: false,
+      });
+    }
 
     const resultados = await imprimirParPedido(
-      IP_COCINA,
+      req.body?.ip || IP_COCINA,
       ticketConPrecio,
       ticketSinPrecio
     );
@@ -581,7 +614,10 @@ async function imprimirPedidoDelivery(req, res) {
     res.json({ success: true, results: resultados });
   } catch (err) {
     console.error("❌ Error en print-delivery:", err);
-    res.status(500).json({ error: "Error en impresión", message: err.message });
+    res.status(500).json({
+      error: "Error en impresión",
+      message: err?.message || String(err),
+    });
   }
 }
 

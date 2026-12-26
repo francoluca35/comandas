@@ -1,45 +1,43 @@
 import { NextResponse } from "next/server";
-
-const LOCAL_PRINT_URL =
-  process.env.LOCAL_PRINT_URL ||
-  "https://mastiff-enabled-rationally.ngrok-free.app";
+import { getPrintServerUrl, printHeaders } from "@/lib/printServer";
 
 export async function POST(req) {
-  try {
-    const { nombre, direccion, observacion, productos, total, hora, fecha, metodoPago, modo, ip, mostrarPrecio } =
-      await req.json();
+	try {
+		const body = await req.json();
+		const printUrl = getPrintServerUrl();
 
-    // Enviar a la impresora específica usando el servidor externo
-    const response = await fetch(
-      `${LOCAL_PRINT_URL.replace(/\/$/, "")}/printdelivery`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "ngrok-skip-browser-warning": "true",
-        },
-        body: JSON.stringify({
-          nombre,
-          direccion,
-          observacion,
-          productos,
-          total,
-          hora,
-          fecha,
-          metodoPago,
-          modo,
-          ip,
-          mostrarPrecio,
-        }),
-      }
-    );
+		const response = await fetch(`${printUrl}/printdelivery`, {
+			method: "POST",
+			headers: printHeaders(),
+			body: JSON.stringify({
+				...body,
+				modo: body.modo || "envio",
+			}),
+		});
 
-    const data = await response.json();
-    return NextResponse.json({ success: true, data });
-  } catch (error) {
-    console.error("Error en /api/printdelivery:", error);
-    return NextResponse.json({ error: "Error en impresión" }, { status: 500 });
-  }
+		const responseText = await response.text();
+		let data = responseText;
+		try {
+			data = responseText ? JSON.parse(responseText) : null;
+		} catch {}
+
+		if (!response.ok) {
+			console.error("Impresora local error:", response.status, data);
+			return NextResponse.json({
+				success: false,
+				error: "El servidor de impresión respondió con un error",
+				upstreamStatus: response.status,
+				upstreamBody: data,
+			});
+		}
+
+		return NextResponse.json({ success: true, data });
+	} catch (error) {
+		console.error("Error en /api/printdelivery:", error);
+		return NextResponse.json({
+			success: false,
+			error: "No se pudo conectar con la impresora local",
+			message: error.message,
+		});
+	}
 }
-
-

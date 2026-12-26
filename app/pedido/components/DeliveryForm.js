@@ -223,7 +223,10 @@ export default function DeliveryForm() {
             }),
           });
 
-          if (!printRes.ok) throw new Error();
+          const printData = await printRes.json().catch(() => ({}));
+          if (!printRes.ok || printData.success === false) {
+            throw new Error(printData.error || printData.message || "Error de impresion");
+          }
         } catch (err) {
           console.error("❌ Error al imprimir delivery:", err);
           Swal.fire("Error", "No se pudo imprimir el ticket", "error");
