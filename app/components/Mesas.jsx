@@ -38,7 +38,7 @@ export default function Mesas() {
               : "bg-white text-black"
           }`}
         >
-          Mesas Adentro A
+          Mesa A
         </button>
 
         <button
@@ -49,7 +49,7 @@ export default function Mesas() {
               : "bg-white text-black"
           }`}
         >
-          Mesas Adentro B
+          Mesa B
         </button>
 
         <button
@@ -60,7 +60,7 @@ export default function Mesas() {
               : "bg-white text-black"
           }`}
         >
-          Mesas Afuera
+          Mesa C
         </button>
       </div>
 

@@ -137,13 +137,13 @@ export default function AddTavolo() {
               -- Tipo de mesa a agregar --
             </option>
             <option className=" text-black" value="mesaAdentro">
-              🍽 Adentro A
+              Mesa A
             </option>
             <option className=" text-black" value="mesaAdentro2">
-              🍽 Adentro B
+              Mesa B
             </option>
             <option className=" text-black" value="mesaAfuera">
-              🌤 Afuera
+              Mesa C
             </option>
           </select>
 
@@ -184,13 +184,13 @@ export default function AddTavolo() {
                   -- Tipo de mesa a eliminar --
                 </option>
                 <option className=" text-black" value="mesaAdentro">
-                  🍽 Adentro A
+                  Mesa A
                 </option>
                 <option className=" text-black" value="mesaAdentro2">
-                  🍽 Adentro B
+                  Mesa B
                 </option>
                 <option className=" text-black" value="mesaAfuera">
-                  🌤 Afuera
+                  Mesa C
                 </option>
               </select>
               <input
