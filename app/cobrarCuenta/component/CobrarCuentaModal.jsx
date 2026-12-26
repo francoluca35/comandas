@@ -516,8 +516,16 @@ export default function CobrarCuentaModal({
                     propina: 0,
                     descuento: descuento || 0,
                   }),
-                }).then((res) => {
-                  if (!res.ok) throw new Error("No se pudo imprimir el ticket de pago.");
+                }).then(async (res) => {
+                  const responseBody = await res.text();
+                  console.log("📥 Respuesta ticket de pago:", {
+                    status: res.status,
+                    ok: res.ok,
+                    body: responseBody,
+                  });
+                  if (!res.ok) {
+                    throw new Error(responseBody || "No se pudo imprimir el ticket de pago.");
+                  }
                 });
 
                 Promise.allSettled([pedidoPromise, ticketPromise, mesaPromise, ticketPagoPromise]).then(

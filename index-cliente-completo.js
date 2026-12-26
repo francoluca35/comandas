@@ -17,16 +17,17 @@ function imprimirTicket(ip, contenido) {
   return new Promise((resolve, reject) => {
     const socket = new net.Socket();
     let terminado = false;
+    let conexionTimeout;
 
     const finalizarConError = (error) => {
       if (terminado) return;
       terminado = true;
-      clearTimeout(conexionTimeout);
+      if (conexionTimeout) clearTimeout(conexionTimeout);
       socket.destroy();
       reject(`Error al imprimir en ${ip}: ${error.message || error}`);
     };
 
-    const conexionTimeout = setTimeout(() => {
+    conexionTimeout = setTimeout(() => {
       finalizarConError(new Error("Timeout al conectar o enviar a la impresora"));
     }, 10000);
 
@@ -245,7 +246,7 @@ ticket += "======================\n";
   ticket += normal + "cant   producto\n";
   for (const nombre in productosAgrupados) {
     const item = productosAgrupados[nombre];
-    const precioUnitario = item.precio || 0;
+    const precioUnitario = Number(item.precio || 0);
     ticket += tercero + `${item.cantidad} ${nombre} $${precioUnitario.toFixed(2)}\n`;
     // Observación (si hay)
     if (item.observacion && item.observacion.trim() !== "") {
@@ -261,7 +262,10 @@ ticket += "======================\n";
   ticket += doble + "======================\n";
   
   // Calcular subtotal
-  const subtotal = productos.reduce((acc, p) => acc + (p.precio * p.cantidad), 0);
+  const subtotal = productos.reduce(
+    (acc, p) => acc + (Number(p.precio || 0) * Number(p.cantidad || 1)),
+    0
+  );
   
   ticket += normal + `Subtotal: $${subtotal.toFixed(2)}\n`;
   
@@ -275,7 +279,7 @@ ticket += "======================\n";
     ticket += `Propina: $${propina.toFixed(2)}\n`;
   }
   
-  ticket += doble + `TOTAL: $${total.toFixed(2)}\n`;
+  ticket += doble + `TOTAL: $${Number(total || 0).toFixed(2)}\n`;
   ticket += `Método: ${metodoPago}\n`;
   ticket += "======================\n";
   ticket += normal;
@@ -645,6 +649,9 @@ app.post("/print-final-delivery", async (req, res) => {
 app.post("/print-payment", async (req, res) => {
   try {
     const { mesa, productos, total, metodoPago, nombreCliente, propina, descuento } = req.body;
+    if (!Array.isArray(productos)) {
+      return res.status(400).json({ error: "Productos inválidos" });
+    }
     
     console.log("🔍 DEBUG - Ticket de pago:", { 
       mesa, 
@@ -658,11 +665,11 @@ app.post("/print-payment", async (req, res) => {
     const contenido = generarTicketPago({
       mesa,
       productos,
-      total,
+      total: Number(total),
       metodoPago,
       nombreCliente: nombreCliente || "Cliente",
-      propina: propina || 0,
-      descuento: descuento || 0,
+      propina: Number(propina || 0),
+      descuento: Number(descuento || 0),
     });
     
     // Imprimir en la impresora de cocina (IP_COCINA)

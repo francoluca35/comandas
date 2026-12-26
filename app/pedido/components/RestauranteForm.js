@@ -157,109 +157,45 @@ export default function RestauranteForm() {
       });
 
       if (res.ok) {
-        const productosParaImprimir = presupuesto.map((item) => ({
-          nombre: item.comida || item.bebida,
-          cantidad: item.cantidad,
-          observacion: item.observacion, // Para ticket/cocina
-        }));
+        const productosParaImprimir = presupuesto.map((item) => {
+          const producto = productos.find(
+            (p) => p.nombre === (item.comida || item.bebida)
+          );
+          return {
+            nombre: item.comida || item.bebida,
+            cantidad: item.cantidad,
+            observacion: item.observacion,
+            precio: producto?.precio || 0,
+            adicionales: item.adicionales || [],
+          };
+        });
 
-        // Calcular el total para impresión
         const totalParaImprimir = pago === "qr" ? totalMP : total;
 
-        // Separar productos por categoría para tickets separados
-        const productosBrasas = productosParaImprimir.filter(p => {
-          const producto = productos.find(prod => prod.nombre === p.nombre);
-          return producto?.categoria?.toLowerCase() === "brasas";
-        });
-        const productosNoBrasas = productosParaImprimir.filter(p => {
-          const producto = productos.find(prod => prod.nombre === p.nombre);
-          return producto?.categoria?.toLowerCase() !== "brasas";
-        });
-        
-        const tieneBrasas = productosBrasas.length > 0;
-        const tieneNoBrasas = productosNoBrasas.length > 0;
+        try {
+          const printRes = await fetch("/api/print", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              origen: "pedido",
+              mesa: nombre,
+              productos: productosParaImprimir,
+              total: totalParaImprimir,
+              orden: Date.now(),
+              hora,
+              fecha,
+              metodoPago: pago,
+            }),
+          });
 
-        console.log("🔍 Debug impresión retiro mixta:", { 
-          tieneBrasas, 
-          tieneNoBrasas,
-          productosBrasas: productosBrasas.length,
-          productosNoBrasas: productosNoBrasas.length,
-          totalProductos: presupuesto.length, 
-          totalParaImprimir, 
-          pago, 
-          totalMP, 
-          total 
-        });
-
-        const enviarAImpresora = async (items, ip, tipoImpresora, mostrarPrecio = true) => {
-          if (items.length === 0) return;
-          
-          console.log(`📤 Enviando a ${tipoImpresora}:`, { ip, items: items.length, cliente: nombre, mostrarPrecio });
-          
-          try {
-            const res = await fetch("/api/print", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                mesa: nombre, // Usar nombre como mesa para compatibilidad
-                productos: items,
-                total: mostrarPrecio ? totalParaImprimir : null, // Solo enviar precio si mostrarPrecio es true
-                orden: Date.now(),
-                hora,
-                fecha,
-                metodoPago: pago,
-                ip,
-                mostrarPrecio, // Agregar el parámetro
-              }),
-            });
-            
-            const responseBody = await res.text();
-            console.log(`📥 Respuesta ${tipoImpresora}:`, { status: res.status, ok: res.ok, body: responseBody });
-
-            if (!res.ok) throw new Error(responseBody || `HTTP ${res.status}`);
-          } catch (err) {
-            console.error(`❌ Error al imprimir en ${tipoImpresora}:`, err.message || err);
-            Swal.fire("Error", `No se pudo imprimir el ticket de ${tipoImpresora}`, "error");
+          const responseBody = await printRes.text();
+          if (!printRes.ok) {
+            throw new Error(responseBody || `HTTP ${printRes.status}`);
           }
-        };
-
-        // if (modoPrueba) {
-        //   // 🧪 MODO PRUEBA: Generar PDF en lugar de imprimir
-        //   console.log("🧪 MODO PRUEBA: Generando PDF del ticket");
-        //   generarPDFTicket(productosParaImprimir, totalParaImprimir, tieneBrasas);
-        // } else {
-        //   // 🖨️ MODO REAL: Imprimir en impresoras físicas
-        if (tieneBrasas && tieneNoBrasas) {
-          // Productos mixtos: Parrilla solo brasas, Cocina 2 tickets (no brasas + todos juntos)
-          console.log("🔥🍽️ Retiro con productos mixtos: enviando tickets separados");
-          
-          // Ticket 1: Solo brasas para parrilla (SIN precio)
-          console.log("🔥 Enviando brasas a parrilla (192.168.1.101) - SIN precio");
-          await enviarAImpresora(productosBrasas, "192.168.1.101", "parrilla", false);
-          
-          // Ticket 2: Solo no brasas para cocina (SIN precio)
-          console.log("🍽️ Enviando no brasas a cocina (192.168.1.100) - SIN precio");
-          await enviarAImpresora(productosNoBrasas, "192.168.1.100", "cocina (solo no brasas)", false);
-          
-          // Ticket 3: TODOS los productos juntos para cocina (CON precio)
-          console.log("🍽️ Enviando TODOS los productos a cocina (192.168.1.100) - CON precio");
-          await enviarAImpresora(productosParaImprimir, "192.168.1.100", "cocina (todos juntos)", true);
-          
-        } else if (tieneBrasas) {
-          // Solo brasas: 1 ticket en parrilla (SIN precio) y 1 ticket en cocina (CON precio)
-          console.log("🔥 Solo brasas: enviando a parrilla (192.168.1.101) - SIN precio");
-          await enviarAImpresora(productosBrasas, "192.168.1.101", "parrilla", false);
-          
-          console.log("🍽️ Solo brasas: enviando también a cocina (192.168.1.100) - CON precio");
-          await enviarAImpresora(productosBrasas, "192.168.1.100", "cocina", true);
-          
-        } else if (tieneNoBrasas) {
-          // Solo no brasas: 2 tickets en cocina (SIN precio el primero, CON precio el segundo)
-          console.log("🍽️ Solo no brasas: enviando 2 tickets a cocina");
-          await enviarAImpresora(productosNoBrasas, "192.168.1.100", "cocina", false);
-          await enviarAImpresora(productosNoBrasas, "192.168.1.100", "cocina (duplicado)", true);
+        } catch (err) {
+          console.error("❌ Error al imprimir restaurante:", err.message || err);
+          Swal.fire("Error", "No se pudo imprimir el ticket", "error");
         }
-        // }
 
         // if (modoPrueba) {
         //   Swal.fire("PDF de Prueba Generado", "El ticket se mostró en una nueva ventana", "success");
